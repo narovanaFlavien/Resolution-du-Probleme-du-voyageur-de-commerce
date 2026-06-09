@@ -1,0 +1,7 @@
+Je suis en train de créer une application web en utilisant React, tailwind et reactFlow (@xyflow/react) pour 
+monter pas à pas comment fonctionne l'algorithme de Little pour résoudre le problème du voyageur de commerce.
+Dans le fichier app.jsx je vais avoir 3 composants: un pour récupérer le nombre de ville puis afficher une matrice 
+carré (nombre de ville * nombre de ville) pour récupérer les valeurs de navigation entre les villes; une autre pour afficher l'arborescence et en fin le 
+dernier pour afficher les chemins déja trouvés. Aider moi dans le premier composant (Colonne_1.jsx) pour que
+lorqu'on clique sur remplir les valeurs, un modal s'ouvre. Ce dernier va contenir une matrice carré (nombre ville * nombre ville) pour la récupération des valeurs. 
+La matrice sera composé d'input (controlé ou non je ne sais pas à vous de voir). Si on a deux ville leur nom sera respectivement A et B si 3: A, B et C. et aisi de suite
