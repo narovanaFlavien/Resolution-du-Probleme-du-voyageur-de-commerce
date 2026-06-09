@@ -5,7 +5,7 @@ class Node {
     this.bound = bound;
     this.path = path; // arcs choisis
     this.level = level;
-    this.position = position
+    this.position = position;
   }
 }
 
@@ -40,8 +40,6 @@ function reduceMatrix(matrix) {
 }
 
 function calculatePenalty(matrix, row, col) {
-  let n = matrix.length;
-
   let rowValues = matrix[row].filter((_, j) => j !== col);
   let colValues = matrix.map((r, i) => r[col]).filter((_, i) => i !== row);
 
@@ -72,10 +70,7 @@ function selectBestZero(matrix) {
 }
 
 function includeEdge(node, i, j, stepXY, villes) {
-  //   let newMatrix = JSON.parse(JSON.stringify(node.matrix));
-  //   let newMatrix = node.matrix;
-  let newMatrix = node.matrix.map((ligne) => ligne.map((valeur) => valeur));
-  //node.matrix.map((ligne)=>[...ligne])
+  let newMatrix = node.matrix.map((ligne) => [...ligne]);
   let n = newMatrix.length;
 
   // supprimer ligne i
@@ -84,12 +79,10 @@ function includeEdge(node, i, j, stepXY, villes) {
   // supprimer colonne j
   for (let k = 0; k < n; k++) newMatrix[k][j] = Infinity;
 
-  // empêcher sous-tour
-  //   newMatrix[j][i] = Infinity;
-
   let path = [[i, j], ...node.path];
   let debut = i;
   let fin = j;
+  
   // Interdire l'arc qui fermerait le cycle prématurément
   if (path.length < n - 1) {
     let continuer = true;
@@ -104,7 +97,6 @@ function includeEdge(node, i, j, stepXY, villes) {
       }
     }
     newMatrix[j][debut] = Infinity;
-    console.log([j, debut]);
 
     continuer = true;
     while (continuer) {
@@ -118,7 +110,6 @@ function includeEdge(node, i, j, stepXY, villes) {
       }
     }
     newMatrix[fin][i] = Infinity;
-    console.log([fin, i]);
   }
 
   let cost = reduceMatrix(newMatrix);
@@ -137,9 +128,7 @@ function includeEdge(node, i, j, stepXY, villes) {
 }
 
 function excludeEdge(node, i, j, penalty, stepXY, villes) {
-  //   let newMatrix = JSON.parse(JSON.stringify(node.matrix));
-  //   let newMatrix = node.matrix;
-  let newMatrix = node.matrix.map((ligne) => ligne.map((valeur) => valeur));
+  let newMatrix = node.matrix.map((ligne) => [...ligne]);
 
   newMatrix[i][j] = Infinity;
 
@@ -151,102 +140,106 @@ function excludeEdge(node, i, j, penalty, stepXY, villes) {
   });
 }
 
-export async function solveTSP(
-  matrix,
-  villes,
-  setTreeNodes,
-  setTreeEdges,
-  setResultat,
-) {
-  //   let rootMatrix = JSON.parse(JSON.stringify(matrix));
+// Fonction exportée modifiée pour le pattern de Snapshots (Étapes)
+export function solveTSP(matrix, villes) {
+  let steps = [];
+  let currentNodes = [];
+  let currentEdges = [];
+
   let rootMatrix = matrix.map((row) => [...row]);
   let rootBound = reduceMatrix(rootMatrix);
-  let stepXY = 100 //Utile pour calculer la position des noeuds au niveau de l'arbre(tree)
+  let stepXY = 100; // Utile pour calculer la position des noeuds au niveau de l'arbre
 
-  let root = new Node('Root', rootMatrix, rootBound, [], 0, {x:0,y:0});
+  let root = new Node('Root', rootMatrix, rootBound, [], 0, { x: 0, y: 0 });
 
-  // console.log(matrix,
-  // villes,
-  // setTreeNodes,
-  // setTreeEdges,
-  // setResultat,)
+  currentNodes.push({
+    id: root.id,
+    position: root.position,
+    data: { label: "Racine", bound: rootBound },
+    type: "tree",
+  });
 
-  setTreeNodes([
-    {
-      id: root.id,
-      position: root.position,
-      data: { label: "Root", bound: rootBound },
-      type: "tree",
-    },
-  ]);
-  setTreeEdges([])
+  // Enregistrer l'étape 1 : Initialisation
+  steps.push({
+    description: `Initialisation : Réduction de la matrice initiale. Borne inférieure de la racine calculée à ${rootBound}.`,
+    matrix: rootMatrix.map((row) => [...row]),
+    nodes: [...currentNodes],
+    edges: [...currentEdges],
+    paths: []
+  });
 
   let queue = [root];
 
   while (queue.length > 0) {
-    // queue.sort((a, b) => b.level - a.level);
+    // Trier la file pour explorer en priorité le nœud avec la borne la plus faible (Little)
     queue.sort((a, b) => a.bound - b.bound);
 
     let node = queue.shift();
 
+    // Condition d'arrêt : on a un cycle complet
     if (node.level === matrix.length) {
-      setResultat({node, matrix, villes});
-      return ;
+      steps.push({
+        description: `Solution optimale trouvée ! Coût total : ${node.bound}.`,
+        matrix: node.matrix.map((row) => [...row]),
+        nodes: [...currentNodes],
+        edges: [...currentEdges],
+        paths: [...node.path]
+      });
+      return steps; // Retourne l'historique complet
     }
 
-    //le meilleur nom pour cette fonction est "selectArcCritique"
-    let { i, j, penalty } = selectBestZero(node.matrix);
+    let selectedZero = selectBestZero(node.matrix);
+    if (!selectedZero) continue; 
+    
+    let { i, j, penalty } = selectedZero;
 
     let excludeNode = excludeEdge(node, i, j, penalty, stepXY, villes);
     let includeNode = includeEdge(node, i, j, stepXY, villes);
 
-    setTreeNodes((prev) => [
-      ...prev,
+    // Mise à jour des nœuds visuels
+    currentNodes.push(
       {
         id: excludeNode.id,
         position: excludeNode.position,
-        data: { label: `${villes[i]}${villes[j]}`, bound: excludeNode.bound, type:'excluded' },
+        data: { label: `${villes[i]}${villes[j]}`, bound: excludeNode.bound, type: 'excluded' },
         type: "tree",
       },
       {
         id: includeNode.id,
         position: includeNode.position,
-        data: { label: includeNode.id, bound: includeNode.bound, type:'included' },
+        data: { label: includeNode.id, bound: includeNode.bound, type: 'included' },
         type: "tree",
-      },
-    ]);
-    setTreeEdges((prev)=>[
-      ...prev,
+      }
+    );
+
+    // Mise à jour des arêtes visuelles
+    currentEdges.push(
       {
-        id:`${node.id}-${excludeNode.id}`,
+        id: `${node.id}-${excludeNode.id}`,
         source: node.id,
         target: excludeNode.id
       },
       {
-        id:`${node.id}-${includeNode.id}`,
+        id: `${node.id}-${includeNode.id}`,
         source: node.id,
         target: includeNode.id
-      },
-    ])
-    // let startTime = performance.now()
-    // while(performance.now()-startTime < 100){
+      }
+    );
 
-    // }
+    // Enregistrer l'étape : Branchement
+    steps.push({
+      description: `Évaluation du meilleur zéro à la position (${villes[i]}, ${villes[j]}) avec un regret de ${penalty}. Création des branches d'inclusion et d'exclusion.`,
+      matrix: node.matrix.map((row) => [...row]),
+      nodes: [...currentNodes],
+      edges: [...currentEdges],
+      paths: [...node.path] // Chemins validés jusqu'à ce parent
+    });
+    queue = []
 
-    queue = [];
+    // Ajout à la file sans la vider (pour permettre le Branch & Bound)
     queue.push(excludeNode);
     queue.push(includeNode);
   }
+
+  return steps;
 }
-
-// let matriceValeur = [
-//   [Infinity, 6, 7, 3, 1, 3],
-//   [7, Infinity, 8, 2, 9, 7],
-//   [5, 10, Infinity, 10, 1, 7],
-//   [8, 6, 5, Infinity, 5, 1],
-//   [7, 7, 6, 7, Infinity, 4],
-//   [9, 8, 8, 5, 3, Infinity],
-// ];
-
-// const solution = solveTSP(matriceValeur);
-// console.log(solution);

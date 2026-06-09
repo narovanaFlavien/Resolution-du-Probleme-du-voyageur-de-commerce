@@ -16,7 +16,16 @@ function initialiserMatrice(n) {
   );
 }
 
-function Colonne_1({ onSolve, villes = [], matrix = [] }) {
+function Colonne_1({ onSolve, 
+  villes, 
+  matrix,
+  currentStep,
+  totalSteps,
+  etapeSuivante,
+  etapePrecedente,
+  isPlaying,
+  setIsPlaying,
+  description}) {
   const [nbVille, setNbVille] = useState(2);
   const [afficherModal, setAfficherModal] = useState(false);
   // const [matrice, setMatrice] = useState(() => initialiserMatrice(n));
@@ -74,15 +83,84 @@ function Colonne_1({ onSolve, villes = [], matrix = [] }) {
           setMatrice={setMatrice}
         />
       )}
-      {villes.length > 0 && matrix.length > 0 &&
-        <div>
-          <h2 className="text-xl font-semibold text-gray-800">
-            Matrice des valeurs
-          </h2>
-          <Matrix matrice={matrix} villes={villes} />
+      {/* Affichage de la matrice actuelle si elle existe */}
+      {matrix && matrix.length > 0 && (
+        <div className="mt-4 flex-1">
+          <h3 className="text-md font-semibold text-gray-700 mb-2">Matrice courante (Étape)</h3>
+          <Matrix villes={villes} matrice={matrix} />
+          
+          {/* Zone d'explication textuelle de l'étape comme dans le PDF */}
+          <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+            <span className="text-xs font-bold uppercase text-blue-600 block mb-1">Détails de l'étape</span>
+            <p className="text-sm text-gray-700">{description}</p>
+          </div>
         </div>
-        
-      }
+      )}
+
+      {/* COMPOSANT LECTEUR INTERACTIF (Ajouté en bas de la colonne) */}
+      {totalSteps > 0 && (
+        <div className="sticky bottom-0 bg-white border-t border-gray-200 pt-4 mt-6">
+          <div className="flex flex-col gap-2">
+            <div className="flex justify-between text-xs text-gray-500 px-1">
+              <span>Étape : {currentStep + 1} / {totalSteps}</span>
+              <span>{Math.round(((currentStep + 1) / totalSteps) * 100)}%</span>
+            </div>
+            
+            {/* Barre de progression visuelle */}
+            <div className="w-full bg-gray-200 rounded-full h-1.5 mb-2">
+              <div 
+                className="bg-blue-600 h-1.5 rounded-full transition-all duration-300" 
+                style={{ width: `${((currentStep + 1) / totalSteps) * 100}%` }}
+              ></div>
+            </div>
+
+            {/* Boutons de contrôle */}
+            <div className="flex justify-center items-center gap-4">
+              <button
+                onClick={etapePrecedente}
+                disabled={currentStep === 0}
+                className="p-2 rounded-full hover:bg-gray-100 disabled:opacity-40 transition"
+                title="Étape précédente"
+              >
+                {/* Icône Précédent */}
+                <svg className="w-6 h-6 text-gray-700" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+                </svg>
+              </button>
+
+              <button
+                onClick={() => setIsPlaying(!isPlaying)}
+                className="p-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow transition transform active:scale-95"
+                title={isPlaying ? "Pause" : "Lecture automatique"}
+              >
+                {isPlaying ? (
+                  /* Icône Pause */
+                  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                  </svg>
+                ) : (
+                  /* Icône Play */
+                  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z"/>
+                  </svg>
+                )}
+              </button>
+
+              <button
+                onClick={etapeSuivante}
+                disabled={currentStep === totalSteps - 1}
+                className="p-2 rounded-full hover:bg-gray-100 disabled:opacity-40 transition"
+                title="Étape suivante"
+              >
+                {/* Icône Suivant */}
+                <svg className="w-6 h-6 text-gray-700" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M16.5 12L8 6v12zm3.5-6h2v12h-2z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
 
 
