@@ -15,7 +15,7 @@ function Bouton({ label, onClick = ()=>{}, disabled, className, color='blue', Ic
 
     return <>
         {/* <button onClick={handleClick} disabled={disabled} {...props} >{ label }</button> */}
-        <button onClick={handleClick} disabled={disabled} {...props} className={`flex items-center justify-center px-4 py-2 gap-1 text-sm text-white ${colors.bg} rounded-md ${colors.hover} transition-colors font-medium cursor-pointer ${className}`}>
+        <button onClick={handleClick} disabled={disabled} {...props} className={`flex items-center justify-center px-4 py-2 gap-1 text-white ${colors.bg} rounded-md ${colors.hover} transition-colors font-medium cursor-pointer ${className}`}>
             { Icone && Icone }
             
             { label }

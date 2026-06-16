@@ -82,8 +82,7 @@ function includeEdge(node, i, j, stepXY, villes) {
   let path = [[i, j], ...node.path];
   let debut = i;
   let fin = j;
-  
-  // Interdire l'arc qui fermerait le cycle prématurément
+
   if (path.length < n - 1) {
     let continuer = true;
     while (continuer) {
@@ -122,25 +121,29 @@ function includeEdge(node, i, j, stepXY, villes) {
     node.level + 1,
     {
       x: node.position.x + stepXY,
-      y: node.position.y + stepXY
+      y: node.position.y + stepXY,
     }
   );
 }
 
 function excludeEdge(node, i, j, penalty, stepXY, villes) {
   let newMatrix = node.matrix.map((ligne) => [...ligne]);
-
   newMatrix[i][j] = Infinity;
-
   let cost = reduceMatrix(newMatrix);
 
-  return new Node(`${villes[i]}${villes[j]}_n`, newMatrix, node.bound + penalty, node.path, node.level, {
-    x: node.position.x - stepXY,
-    y: node.position.y + stepXY
-  });
+  return new Node(
+    `${villes[i]}${villes[j]}_n`,
+    newMatrix,
+    node.bound + penalty,
+    node.path,
+    node.level,
+    {
+      x: node.position.x - stepXY,
+      y: node.position.y + stepXY,
+    }
+  );
 }
 
-// Fonction exportée modifiée pour le pattern de Snapshots (Étapes)
 export function solveTSP(matrix, villes) {
   let steps = [];
   let currentNodes = [];
@@ -148,9 +151,9 @@ export function solveTSP(matrix, villes) {
 
   let rootMatrix = matrix.map((row) => [...row]);
   let rootBound = reduceMatrix(rootMatrix);
-  let stepXY = 100; // Utile pour calculer la position des noeuds au niveau de l'arbre
+  let stepXY = 120;
 
-  let root = new Node('Root', rootMatrix, rootBound, [], 0, { x: 0, y: 0 });
+  let root = new Node("Root", rootMatrix, rootBound, [], 0, { x: 0, y: 0 });
 
   currentNodes.push({
     id: root.id,
@@ -159,86 +162,109 @@ export function solveTSP(matrix, villes) {
     type: "tree",
   });
 
-  // Enregistrer l'étape 1 : Initialisation
   steps.push({
-    description: `Initialisation : Réduction de la matrice initiale. Borne inférieure de la racine calculée à ${rootBound}.`,
+    description: `Initialisation : Réduction de la matrice initiale. Borne inférieure globale : ${rootBound}.`,
     matrix: rootMatrix.map((row) => [...row]),
     nodes: [...currentNodes],
     edges: [...currentEdges],
-    paths: []
+    paths: [],
+    selectedZero: null,
+    isFinal: false,
   });
 
   let queue = [root];
 
   while (queue.length > 0) {
-    // Trier la file pour explorer en priorité le nœud avec la borne la plus faible (Little)
     queue.sort((a, b) => a.bound - b.bound);
-
     let node = queue.shift();
 
-    // Condition d'arrêt : on a un cycle complet
     if (node.level === matrix.length) {
       steps.push({
-        description: `Solution optimale trouvée ! Coût total : ${node.bound}.`,
+        description: `Solution optimale trouvée ! Tour complet validé avec un coût total de ${node.bound}.`,
         matrix: node.matrix.map((row) => [...row]),
         nodes: [...currentNodes],
         edges: [...currentEdges],
-        paths: [...node.path]
+        paths: [...node.path],
+        selectedZero: null,
+        isFinal: true,
       });
-      return steps; // Retourne l'historique complet
+      return steps;
     }
 
     let selectedZero = selectBestZero(node.matrix);
-    if (!selectedZero) continue; 
-    
+    if (!selectedZero) continue;
+
     let { i, j, penalty } = selectedZero;
+
+    // Enregistrer l'étape de sélection du meilleur zéro avant branchement
+    steps.push({
+      description: `Recherche du maximum minimorum : Sélection de la case (${villes[i]}, ${villes[j]}) ayant le regret maximal (${penalty}).`,
+      matrix: node.matrix.map((row) => [...row]),
+      nodes: [...currentNodes],
+      edges: [...currentEdges],
+      paths: [...node.path],
+      selectedZero: { i, j },
+      isFinal: false,
+    });
 
     let excludeNode = excludeEdge(node, i, j, penalty, stepXY, villes);
     let includeNode = includeEdge(node, i, j, stepXY, villes);
 
-    // Mise à jour des nœuds visuels
     currentNodes.push(
       {
         id: excludeNode.id,
         position: excludeNode.position,
-        data: { label: `${villes[i]}${villes[j]}`, bound: excludeNode.bound, type: 'excluded' },
+        data: { label: `${villes[i]}${villes[j]}`, bound: excludeNode.bound, type: "excluded" },
         type: "tree",
       },
       {
         id: includeNode.id,
         position: includeNode.position,
-        data: { label: includeNode.id, bound: includeNode.bound, type: 'included' },
+        data: { label: includeNode.id, bound: includeNode.bound, type: "included" },
         type: "tree",
       }
     );
 
-    // Mise à jour des arêtes visuelles
     currentEdges.push(
-      {
-        id: `${node.id}-${excludeNode.id}`,
-        source: node.id,
-        target: excludeNode.id
-      },
-      {
-        id: `${node.id}-${includeNode.id}`,
-        source: node.id,
-        target: includeNode.id
-      }
+      { id: `${node.id}-${excludeNode.id}`, source: node.id, target: excludeNode.id },
+      { id: `${node.id}-${includeNode.id}`, source: node.id, target: includeNode.id }
     );
 
-    // Enregistrer l'étape : Branchement
+    // Enregistrer l'étape après création des branches
     steps.push({
-      description: `Évaluation du meilleur zéro à la position (${villes[i]}, ${villes[j]}) avec un regret de ${penalty}. Création des branches d'inclusion et d'exclusion.`,
+      description: `Branchement sur l'arc ${villes[i]}-${villes[j]} : Branche incluse (borne ${includeNode.bound}) et branche exclue (borne ${excludeNode.bound}).`,
       matrix: node.matrix.map((row) => [...row]),
       nodes: [...currentNodes],
       edges: [...currentEdges],
-      paths: [...node.path] // Chemins validés jusqu'à ce parent
+      paths: [...node.path],
+      selectedZero: null,
+      isFinal: false,
     });
+    if(includeNode.bound <= excludeNode.bound){
+      steps.push({
+      description: `Supression de la ligne ${villes[i]} et de la colonne ${villes[j]}`,
+      matrix: includeNode.matrix.map((row) => [...row]),
+      nodes: [...currentNodes],
+      edges: [...currentEdges],
+      paths: [...node.path],
+      selectedZero: null,
+      isFinal: false,
+    });
+    } else {
+      steps.push({
+      description: `Blockage de l'arc (${villes[i]} ${villes[j]})`,
+      matrix: excludeNode.matrix.map((row) => [...row]),
+      nodes: [...currentNodes],
+      edges: [...currentEdges],
+      paths: [...node.path],
+      selectedZero: null,
+      isFinal: false,
+    });
+    }
     queue = []
-
-    // Ajout à la file sans la vider (pour permettre le Branch & Bound)
-    queue.push(excludeNode);
     queue.push(includeNode);
+    queue.push(excludeNode);
+    
   }
 
   return steps;

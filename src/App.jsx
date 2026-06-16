@@ -9,9 +9,9 @@ function App() {
   const [currentStep, setCurrentStep] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [villesInitiales, setVillesInitiales] = useState([]);
+  const [rootMatrix, setRootMatrix] = useState([]);
   const playInterval = useRef(null);
 
-  // Fonction de lancement de la résolution
   function resoudre(matrix, villes) {
     setVillesInitiales(villes);
     const resultSteps = solveTSP(matrix, villes);
@@ -20,7 +20,6 @@ function App() {
     setIsPlaying(false);
   }
 
-  // Effet pour gérer la lecture automatique (Play / Pause)
   useEffect(() => {
     if (isPlaying) {
       playInterval.current = setInterval(() => {
@@ -31,15 +30,13 @@ function App() {
           }
           return prev + 1;
         });
-      }, 1500); // Vitesse de lecture (1.5 seconde par étape)
+      }, 1500);
     } else {
       clearInterval(playInterval.current);
     }
-
     return () => clearInterval(playInterval.current);
   }, [isPlaying, steps.length]);
 
-  // Fonctions de contrôle de navigation
   const etapeSuivante = () => {
     if (currentStep < steps.length - 1) setCurrentStep((prev) => prev + 1);
   };
@@ -48,21 +45,32 @@ function App() {
     if (currentStep > 0) setCurrentStep((prev) => prev - 1);
   };
 
-  // Données de l'étape actuellement sélectionnée
   const stepData = steps[currentStep] || {
     matrix: [],
     nodes: [],
     edges: [],
     paths: [],
-    description: "En attente du lancement de l'algorithme..."
+    description: "En attente du lancement de l'algorithme...",
+    selectedZero: null,
+    isFinal: false,
   };
+  // if(stepData.paths.length){
+  //   const order = [...stepData.paths[0]]
+  //   let actuel = stepData.paths.find((val)=>val[0]===order[order.length-1])
+  //   for(let i= 1; i<stepData.paths.length; i++) {
+  //       order.push(actuel[1])
+  //       actuel = stepData.paths.find((val)=>val[0]===order[order.length-1])
+  //   }
+  // }
+  
 
   return (
-    <div className="h-full w-full absolute gap-2 grid grid-cols-3">
-      <div>
-        <Colonne_1 
-          onSolve={resoudre} 
-          villes={villesInitiales} 
+    <div className="w-full min-h-screen gap-4 grid grid-cols-1 lg:grid-cols-3 p-4 bg-gray-50 overflow-y-auto">
+      {/* Panneau principal de contrôle */}
+      <div className="h-150 lg:h-full">
+        <Colonne_1
+          onSolve={resoudre}
+          villes={villesInitiales}
           matrix={stepData.matrix}
           currentStep={currentStep}
           totalSteps={steps.length}
@@ -71,13 +79,45 @@ function App() {
           isPlaying={isPlaying}
           setIsPlaying={setIsPlaying}
           description={stepData.description}
+          setRootMatrix={setRootMatrix}
+          selectedZero={stepData.selectedZero}
+          isFinal={stepData.isFinal}
+          paths={stepData.paths}
+          initialMatrix={rootMatrix}
         />
       </div>
-      <div className="p-4">
+
+      {/* Arborescence de Little */}
+      <div className="bg-white rounded-xl shadow-md p-4 h-125 lg:h-full min-h-100 relative">
+        <h3 className="text-sm font-bold text-gray-500 mb-2 uppercase tracking-wide absolute z-10 top-6 left-8 bg-gray-50">
+          Arborescence de recherche
+        </h3>
         <Colonne2 nodes={stepData.nodes} edges={stepData.edges} />
       </div>
-      <div className="p-4">
-        <Colonne3 villes={villesInitiales} matrix={stepData.matrix} paths={stepData.paths} />
+
+      {/* Graphe géométrique du circuit */}
+      <div className="bg-white rounded-xl shadow-md p-4 h-125 lg:h-full min-h-100 relative">
+        <h3 className="text-sm font-bold text-gray-500 mb-2 uppercase tracking-wide absolute z-10 top-6 left-8 bg-gray-50">
+          Tour optimal associé
+        </h3>
+        <div className="relative h-2/3 w-full">
+          <Colonne3
+            villes={villesInitiales}
+            matrix={rootMatrix}
+            paths={stepData.paths}
+          />
+          {stepData.paths.join('--')}
+        </div>
+        <div className="relative h-1/3 pb-3">
+          <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg shadow-sm h-full">
+            <span className="text-md font-bold uppercase text-blue-600 block mb-1">
+              Description de l'étape :
+            </span>
+            <p className="text-md text-gray-700 leading-relaxed">
+              {stepData.description}
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );

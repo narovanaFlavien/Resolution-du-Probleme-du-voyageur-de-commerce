@@ -3,7 +3,6 @@ import Boutton from "./Formulaire/Boutton";
 import { useState } from "react";
 import Matrix from "./Matrix";
 
-// Génère les noms de villes : A, B, C, ..., Z, AA, AB, ...
 function getNomVille(index) {
   const lettres = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   if (index < 26) return lettres[index];
@@ -12,11 +11,13 @@ function getNomVille(index) {
 
 function initialiserMatrice(n) {
   return Array.from({ length: n }, (_, i) =>
-    Array.from({ length: n }, (_, j) => (i === j ? "" : "")),
+    Array.from({ length: n }, (_, j) => (i === j ? "" : ""))
   );
 }
 
-function Colonne_1({ onSolve, 
+function Colonne_1({ 
+  onSolve, 
+  setRootMatrix,
   villes, 
   matrix,
   currentStep,
@@ -25,10 +26,14 @@ function Colonne_1({ onSolve,
   etapePrecedente,
   isPlaying,
   setIsPlaying,
-  description}) {
+  description,
+  selectedZero,
+  isFinal,
+  paths,
+  initialMatrix
+}) {
   const [nbVille, setNbVille] = useState(2);
   const [afficherModal, setAfficherModal] = useState(false);
-  // const [matrice, setMatrice] = useState(() => initialiserMatrice(n));
   const [matrice, setMatrice] = useState([]);
 
   function handleNbVille(val) {
@@ -39,136 +44,204 @@ function Colonne_1({ onSolve,
   function ouvrirModal() {
     if (nbVille >= 2) {
       setAfficherModal(true);
-      setMatrice(initialiserMatrice(parseInt(nbVille) || 0));
-    } 
+      if(matrice.length === 0 || matrice.length !== nbVille)
+      setMatrice(initialiserMatrice(nbVille));
+    }
   }
 
-  return (
-    <div className="m-5 flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold text-gray-800">
-        Problème du voyageur de commerce
-      </h1>
-      <p className="text-sm text-gray-500">Algorithme de Little</p>
+  function fermerModal() {
+    setAfficherModal(false);
+  }
 
-      <Input
-        type="number"
-        className="w-48"
-        label="Nombre de villes"
-        value={nbVille}
-        onChange={handleNbVille}
-        min={2}
-      />
-      <div className="h-12">
-        {nbVille >= 2 && (
-          <Boutton
-            label="Remplir les valeurs"
-            color={"blue"}
-            onClick={ouvrirModal}
-            disabled={nbVille < 2}
+  function handleCellChange(i, j, val) {
+    const nouvelleMatrice = matrice.map((row) => [...row]);
+    nouvelleMatrice[i][j] = val === "" ? "" : parseInt(val);
+    setMatrice(nouvelleMatrice);
+  }
+
+  function validerEtResoudre() {
+    const listeVilles = Array.from({ length: nbVille }, (_, i) => getNomVille(i));
+    const matriceResolue = matrice.map((row, i) =>
+      row.map((val, j) => (i === j ? Infinity : val === "" ? 0 : val))
+    );
+    
+    // Sauvegarder la matrice initiale brute avant modifications
+    setRootMatrix(matriceResolue.map(row => [...row]));
+    onSolve(matriceResolue, listeVilles);
+    fermerModal();
+  }
+
+  const casesInvalides = matrice.some((row, i) =>
+    row.some((val, j) => i !== j && (val === "" || isNaN(val) || val < 0))
+  );
+
+  return (
+    <div className="flex flex-col h-full bg-white p-4 lg:p-6 shadow-md rounded-xl overflow-y-auto">
+      <div className="mb-6">
+        <h2 className="text-xl font-bold text-gray-800 mb-4">Résolution du PVC (Little)</h2>
+        <div className="flex flex-wrap gap-4 items-end">
+          <Input 
+            label="Nombre de villes" 
+            type="number" 
+            value={nbVille} 
+            onChange={handleNbVille} 
+            className="w-full sm:w-auto"
           />
-        )}
-        {nbVille < 2 && nbVille > 0 && (
-          <p className="text-sm text-red-500">Minimum 2 villes requises.</p>
-        )}
+          <Boutton onClick={ouvrirModal} className="w-full sm:w-auto" label={"Définir la matrice"} />
+        </div>
       </div>
 
-      
-        
-      {afficherModal && (
-        <ModalMatriceValeur
-          nbVille={nbVille}
-          onClose={() => setAfficherModal(false)}
-          onSolve={onSolve}
-          matrice={matrice}
-          setMatrice={setMatrice}
-        />
-      )}
-      {/* Affichage de la matrice actuelle si elle existe */}
       {matrix && matrix.length > 0 && (
-        <div className="mt-4 flex-1">
-          <h3 className="text-md font-semibold text-gray-700 mb-2">Matrice courante (Étape)</h3>
-          <Matrix villes={villes} matrice={matrix} />
-          
-          {/* Zone d'explication textuelle de l'étape comme dans le PDF */}
-          <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <span className="text-xs font-bold uppercase text-blue-600 block mb-1">Détails de l'étape</span>
-            <p className="text-sm text-gray-700">{description}</p>
+        <div className="mt-4 flex-1 flex flex-col justify-between">
+          <div>
+            <h3 className="text-md font-semibold text-gray-700 mb-3">
+              {isFinal ? "Matrice Initiale (Solution Optimale)" : "Matrice Réduite Courante"}
+            </h3>
+            
+            <Matrix 
+              villes={villes} 
+              matrice={matrix} 
+              selectedZero={selectedZero}
+              isFinal={isFinal}
+              paths={paths}
+              initialMatrix={initialMatrix}
+            />
           </div>
+
+          {/* Lecteur vidéo interactif */}
+          {totalSteps > 0 && (
+            <div className="bg-white border-t border-gray-200 pt-4 mt-6">
+              <div className="flex flex-col gap-2">
+                <div className="flex justify-between text-xs text-gray-500 px-1">
+                  <span>Étape : {currentStep + 1} / {totalSteps}</span>
+                  <span>{Math.round(((currentStep + 1) / totalSteps) * 100)}%</span>
+                </div>
+                
+                <div className="w-full bg-gray-200 rounded-full h-1.5 mb-2">
+                  <div 
+                    className="bg-blue-600 h-1.5 rounded-full transition-all duration-300" 
+                    style={{ width: `${((currentStep + 1) / totalSteps) * 100}%` }}
+                  ></div>
+                </div>
+
+                <div className="flex justify-center items-center gap-4">
+                  <button
+                    onClick={etapePrecedente}
+                    disabled={currentStep === 0}
+                    className="p-2 rounded-full hover:bg-gray-100 disabled:opacity-40 transition"
+                    title="Étape précédente"
+                  >
+                    <svg className="w-6 h-6 text-gray-700" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+                    </svg>
+                  </button>
+
+                  <button
+                    onClick={() => setIsPlaying(!isPlaying)}
+                    className="p-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-md transition transform active:scale-95"
+                    title={isPlaying ? "Pause" : "Lecture automatique"}
+                  >
+                    {isPlaying ? (
+                      <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                      </svg>
+                    ) : (
+                      <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7z"/>
+                      </svg>
+                    )}
+                  </button>
+
+                  <button
+                    onClick={etapeSuivante}
+                    disabled={currentStep === totalSteps - 1}
+                    className="p-2 rounded-full hover:bg-gray-100 disabled:opacity-40 transition"
+                    title="Étape suivante"
+                  >
+                    <svg className="w-6 h-6 text-gray-700" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M16.5 12L8 6v12zm3.5-6h2v12h-2z"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* COMPOSANT LECTEUR INTERACTIF (Ajouté en bas de la colonne) */}
-      {totalSteps > 0 && (
-        <div className="sticky bottom-0 bg-white border-t border-gray-200 pt-4 mt-6">
-          <div className="flex flex-col gap-2">
-            <div className="flex justify-between text-xs text-gray-500 px-1">
-              <span>Étape : {currentStep + 1} / {totalSteps}</span>
-              <span>{Math.round(((currentStep + 1) / totalSteps) * 100)}%</span>
+      {/* Modal Matrice Saisie */}
+      {/* {afficherModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl">
+            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50 rounded-t-2xl">
+              <h3 className="text-lg font-bold text-gray-800">Remplir la matrice de coûts</h3>
+              <button onClick={fermerModal} className="text-gray-400 hover:text-gray-600 transition text-2xl">&times;</button>
             </div>
             
-            {/* Barre de progression visuelle */}
-            <div className="w-full bg-gray-200 rounded-full h-1.5 mb-2">
-              <div 
-                className="bg-blue-600 h-1.5 rounded-full transition-all duration-300" 
-                style={{ width: `${((currentStep + 1) / totalSteps) * 100}%` }}
-              ></div>
+            <div className="p-6 overflow-auto flex-1">
+              <table className="border-collapse mx-auto">
+                <thead>
+                  <tr>
+                    <th className="w-12 h-12" />
+                    {Array.from({ length: nbVille }).map((_, j) => (
+                      <th key={j} className="w-16 h-12 text-center text-sm font-bold text-blue-700 bg-blue-50 border border-white rounded-t-md">{getNomVille(j)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: nbVille }).map((_, i) => (
+                    <tr key={i}>
+                      <td className="w-12 h-12 text-center text-sm font-bold text-blue-700 bg-blue-50 border border-white rounded-l-md">{getNomVille(i)}</td>
+                      {Array.from({ length: nbVille }).map((_, j) => {
+                        const estDiag = i === j;
+                        const v = matrice[i]?.[j];
+                        const celluleInvalide = !estDiag && (v === "" || isNaN(v) || v < 0);
+                        return (
+                          <td key={j} className="p-1">
+                            {estDiag ? (
+                              <div className="w-16 h-12 flex items-center justify-center bg-gray-100 text-gray-400 rounded-md select-none font-light">∞</div>
+                            ) : (
+                              <input
+                                type="number"
+                                min="0"
+                                value={v}
+                                onChange={(e) => handleCellChange(i, j, e.target.value)}
+                                className={`w-16 h-12 text-center text-sm rounded-md border outline-none transition focus:ring-2 focus:ring-blue-400 ${
+                                  celluleInvalide ? "border-red-500 bg-red-50" : "border-gray-200 bg-white"
+                                }`}
+                              />
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
 
-            {/* Boutons de contrôle */}
-            <div className="flex justify-center items-center gap-4">
-              <button
-                onClick={etapePrecedente}
-                disabled={currentStep === 0}
-                className="p-2 rounded-full hover:bg-gray-100 disabled:opacity-40 transition"
-                title="Étape précédente"
-              >
-                {/* Icône Précédent */}
-                <svg className="w-6 h-6 text-gray-700" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
-                </svg>
-              </button>
-
-              <button
-                onClick={() => setIsPlaying(!isPlaying)}
-                className="p-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow transition transform active:scale-95"
-                title={isPlaying ? "Pause" : "Lecture automatique"}
-              >
-                {isPlaying ? (
-                  /* Icône Pause */
-                  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
-                  </svg>
-                ) : (
-                  /* Icône Play */
-                  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M8 5v14l11-7z"/>
-                  </svg>
-                )}
-              </button>
-
-              <button
-                onClick={etapeSuivante}
-                disabled={currentStep === totalSteps - 1}
-                className="p-2 rounded-full hover:bg-gray-100 disabled:opacity-40 transition"
-                title="Étape suivante"
-              >
-                {/* Icône Suivant */}
-                <svg className="w-6 h-6 text-gray-700" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M16.5 12L8 6v12zm3.5-6h2v12h-2z"/>
-                </svg>
-              </button>
+            <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-3 bg-gray-50 rounded-b-2xl">
+              <Boutton onClick={fermerModal} className="bg-gray-300 hover:bg-gray-400 text-gray-700">Annuler</Boutton>
+              <Boutton onClick={validerEtResoudre} disabled={casesInvalides} className="disabled:opacity-50 disabled:cursor-not-allowed">Résoudre</Boutton>
             </div>
           </div>
         </div>
-      )}
-
-
-
+      )} */}
+      {afficherModal &&
+        <ModalMatriceValeur
+          matrice={matrice}
+          nbVille={nbVille}
+          onSolve={onSolve}
+          onClose={fermerModal}
+          setMatrice={setMatrice}
+          setRootMatrix={setRootMatrix}
+        />
+      }
     </div>
   );
 }
 
-function ModalMatriceValeur({ onClose, nbVille, onSolve, matrice, setMatrice }) {
+function ModalMatriceValeur({ onClose, nbVille, onSolve, matrice, setMatrice, setRootMatrix }) {
   const n = parseInt(nbVille) || 2;
   const villes = Array.from({ length: n }, (_, i) => getNomVille(i));
 
@@ -219,7 +292,7 @@ function ModalMatriceValeur({ onClose, nbVille, onSolve, matrice, setMatrice }) 
         return Number(val);
       }),
     );
-
+    setRootMatrix(matriceNumerique);
     if (onSolve) onSolve(matriceNumerique, villes);
     onClose();
   }
